@@ -315,33 +315,35 @@ function draw(){for(const k in PAL[0])col[k]=[0,1,2].map(i=>PAL[0][k][i]*tod[0]+
   if(heavy>.02){u=use('drop');gl.uniform1f(u.uN,mix(.55,1.15,heavy));gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,Math.round(clamp(W*H/520000,.7,2.6)*mix(DROPS[0],DROPS[3],heavy**1.9)))}
   const fk=tod[2]*(1-heavy*1.6);if(fk>.03){u=use('glow');gl.uniform3f(u.uTint,.98,1,.5);for(const[a,b,s,z]of flies){const p=toP(a,b+curve(me.u));p[0]+=Math.sin(T*.5+s)*24;p[1]+=z+Math.sin(T*.7+s*2)*9;if(!see(p,20))continue;gl.uniform4f(u.uA,p[0],p[1],15,fk*sst(-.2,.7,Math.sin(T*1.3+s*3)));quad()}}}
 /* ---------- 소리 (모두 코드로 만든다) ---------- */
-/* 비는 한 덩어리 잡음이 아니라 빗방울 하나하나를 겹쳐 만든 다섯 겹이다. 겹마다 길이가 달라 되풀이가 들리지 않는다 */
-const snd=(()=>{let c,out,bus,ns,on=false,fg=0,wk=0,gust=1,gt=1,th=25;const Y={};
+/* 비는 빗방울 하나하나를 겹쳐 만든다. 음이 나는 소리(사인파 물방울·개구리)는 쓰지 않고 짧은 잡음의 두드림만 쓴다. 겹마다 길이가 달라 되풀이가 들리지 않는다 */
+const snd=(()=>{let c,out,bus,ns,on=false,wk=0,gust=1,gt=1,th=25;const Y={};
   /*          먼 비   굵은 방울  잔 방울  벼잎   우산    [맑음, 이슬비, 비, 소나기] */
-  const LV={wash:[0,.003,.021,.125],drop:[0,.012,.034,.075],fine:[0,.0027,.022,.12],leaf:[0,.0014,.01,.06],umb:[0,.007,.024,.075]},CUT=[600,1300,3000,6500];
+  const LV={wash:[0,.003,.021,.125],drop:[0,.009,.025,.056],fine:[0,.004,.03,.135],leaf:[0,.0014,.01,.06],umb:[0,.007,.024,.075]},CUT=[600,1300,3000,6500];
   const noise=(sec)=>{const n=c.sampleRate*sec|0,b=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch),w=Float32Array.from({length:n},()=>Math.random()*2-1);let p=0,q=0,r=0;for(let k=0;k<2;k++)for(let i=0;i<n;i++){p=.997*p+.0991*w[i];q=.963*q+.2965*w[i];r=.57*r+1.0527*w[i];d[i]=(p+q+r+w[i]*.1848)*.16}}return b};
   /* 알갱이를 원처럼 이어 붙여 끊긴 자리가 없게 */
   const grains=(sec,rate,f)=>{const R=c.sampleRate,n=R*sec|0,b=c.createBuffer(2,n,R),A=b.getChannelData(0),B=b.getChannelData(1);for(let k=rate*sec|0;k--;){const g=f(R),pan=Math.random(),l=g.v*Math.cos(pan*1.57),r=g.v*Math.sin(pan*1.57),s0=Math.random()*n|0;for(let i=0;i<g.n;i++){const x=g.s(i/R,i),j=(s0+i)%n;A[j]+=x*l;B[j]+=x*r}}
     let e=0;for(let i=0;i<n;i++)e+=A[i]*A[i]+B[i]*B[i];const k=.25/Math.sqrt(e/n/2);for(let i=0;i<n;i++){A[i]*=k;B[i]*=k}return b};
-  const near=()=>Math.pow(Math.random(),2.6)+.05;
-  /* 논물에 떨어진 방울: 톡 닿고, 물속 공기방울이 음이 살짝 오르며 울린다 */
-  const bub=(lo,hi,len)=>R=>{const f=lo*Math.pow(hi/lo,Math.random()),d=len*(.5+Math.random())*Math.sqrt(1500/f),up=.4+Math.random()*1.6,dl=.004+Math.random()*.01;return{v:near(),n:R*(dl+d*5)|0,s:t=>{const u=t-dl;return(t<.0015?(Math.random()-.5)*.5:0)+(u>0?Math.sin(TAU*f*u*(1+up*u*6))*Math.exp(-u/d)*Math.min(1,u*2500):0)}}};
-  /* 벼잎에 스치는 소리: 아주 짧고 마른 잡음 */
-  const tick=R=>{const d=.0012+Math.random()*.004,k=.25+.5*Math.random();let l=0;return{v:near(),n:R*d*6|0,s:t=>{const w=Math.random()*2-1;l+=(w-l)*k;return(w-l)*Math.exp(-t/d)}}};
-  /* 우산 천을 두드리는 소리: 낮고 둥근 톡톡 */
-  const tap2=R=>{const f=190+Math.random()*330,d=.009+Math.random()*.014;let l=0;return{v:.25+.75*Math.random()**2,n:R*d*6|0,s:t=>{l+=((Math.random()*2-1)-l)*.16;return(Math.sin(TAU*f*t)*.55+l*1.5)*Math.exp(-t/d)*Math.min(1,t*1800)}}};
-  const play=(k,b,flt)=>{const s=c.createBufferSource(),g=c.createGain();s.buffer=b;s.loop=true;g.gain.value=0;let x=s;if(flt){const f=c.createBiquadFilter();f.type='lowpass';f.Q.value=.2;f.frequency.value=1000;x=s.connect(f);Y[k+'F']=f}x.connect(g).connect(k==='umb'?out:bus);s.start(0,Math.random()*b.duration);Y[k]=g;return s};
+  const near=()=>Math.pow(Math.random(),2.6)+.05,rnd=(a,b)=>a+Math.random()*(b-a),lg=(a,b)=>a*Math.pow(b/a,Math.random());
+  /* 두드림 한 번. f=울림 높이, d=울림 길이(아주 짧아 음이 안 느껴짐), a=두드리는 길이, br=밝은 부스러기 */
+  const hit=(R,v,f,d,a,br)=>{const r=Math.exp(-1/(R*d)),k1=2*r*Math.cos(TAU*f/R),k2=-r*r,g=(1-r)*2.2;let y1=0,y2=0,l=0;return{v,n:R*(a*6+d*5)|0,s:t=>{const w=(Math.random()*2-1)*Math.exp(-t/a)*Math.min(1,t*2500),y=k1*y1+k2*y2+w*g;y2=y1;y1=y;l+=(w-l)*.5;return y+(w-l)*br}}};
+  /* 논물에 닿는 굵은 비: 낮고 부드러운 차박 */const wet1=R=>hit(R,near(),lg(500,1700),.0005,rnd(.004,.013),.1);
+  /* 논물의 잔 비: 자르르 */const wet2=R=>hit(R,near(),lg(1300,4200),.0004,rnd(.0015,.006),.22);
+  /* 벼잎에 스치는 비: 가볍고 마른 사그락 */const leaf=R=>hit(R,near(),lg(2000,5600),.0004,rnd(.001,.004),.5);
+  /* 우산 천: 둥글고 둔한 투둑 */const umb=R=>hit(R,.2+.8*Math.random()**2.2,lg(420,1500),.0007,rnd(.0025,.008),.2);
+  /* 물꼬로 흘러드는 물: 멀리서 들리는 잔잔한 흐름 */const flow=R=>hit(R,near(),lg(450,1500),.0005,rnd(.012,.05),.03);
+  const play=(k,b,flt)=>{const s=c.createBufferSource(),g=c.createGain();s.buffer=b;s.loop=true;g.gain.value=0;let x=s;if(flt){const f=c.createBiquadFilter();f.type='lowpass';f.Q.value=.2;f.frequency.value=1000;x=s.connect(f);Y[k+'F']=f}x.connect(g).connect(k==='umb'||k==='flow'?out:bus);s.start(0,Math.random()*b.duration);Y[k]=g;return s};
   function init(){c=new(window.AudioContext||webkitAudioContext)();out=c.createGain();out.gain.value=0;const lim=c.createDynamicsCompressor();lim.threshold.value=-9;lim.ratio.value=6;out.connect(lim).connect(c.destination);bus=c.createGain();bus.connect(out);
     /* 들바람 */const w=noise(7),s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),o=c.createOscillator(),og=c.createGain();s.buffer=w;s.loop=true;s.start();f.type='lowpass';f.frequency.value=320;g.gain.value=.008;o.frequency.value=.09;og.gain.value=.004;o.connect(og).connect(g.gain);o.start();s.connect(f).connect(g).connect(out);
     ns=play('wash',noise(11.3),1);
     /* 화면이 멈칫하지 않게 한 겹씩 차례로 만든다 */
-    [()=>play('drop',grains(13.7,16,bub(520,1900,.03))),()=>play('umb',grains(8.9,34,tap2)),()=>play('fine',grains(7.9,420,bub(1500,6200,.007)),1),()=>play('leaf',grains(6.7,520,tick),1)].forEach((q,i)=>setTimeout(q,40+i*90))}
-  const tone=(f,v,d,t=0,f2,ty)=>{if(!on)return;const o=c.createOscillator(),g=c.createGain(),s=c.currentTime+t;if(ty)o.type=ty;o.frequency.setValueAtTime(f,s);if(f2)o.frequency.exponentialRampToValueAtTime(f2,s+d*.6);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.005);g.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(g).connect(out);o.start(s);o.stop(s+d+.05)};
-  const puff=(fr,v,d,t=0)=>{if(!on)return;const f=c.createBiquadFilter(),g=c.createGain(),s=c.currentTime+t;f.type='bandpass';f.frequency.value=fr;f.Q.value=.8;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+d*.3);g.gain.exponentialRampToValueAtTime(.0001,s+d);ns.connect(f).connect(g).connect(out);setTimeout(()=>{f.disconnect();g.disconnect()},(t+d)*1000+200)};
-  /* 청개구리: 짧은 떨림 몇 번 */
-  const frog=()=>{const f=620+Math.random()*420,v=(.0025+.006*Math.random())*[1,.8,.8,.5][rain],n=2+Math.random()*5|0;for(let i=0;i<n;i++)for(let k=0;k<4;k++)tone(f*(1+k*.015),v,.03,i*.24+k*.026,0,'triangle')};
+    [()=>play('drop',grains(13.7,130,wet1)),()=>play('umb',grains(11.9,85,umb)),()=>play('fine',grains(7.9,1100,wet2),1),()=>play('leaf',grains(6.7,1300,leaf),1),()=>play('flow',grains(10.3,170,flow))].forEach((q,i)=>setTimeout(q,40+i*90))}
+  /* 물을 건드렸을 때: 찰랑 하고 잔물이 흩어짐 */
+  const splash=()=>{if(!on)return;const R=c.sampleRate,n=R*.7|0,b=c.createBuffer(2,n,R),C=[b.getChannelData(0),b.getChannelData(1)];const put=(g,at,p)=>{const o=at*R|0;for(let i=0;i<g.n&&o+i<n;i++){const x=g.s(i/R)*g.v;C[0][o+i]+=x*(1-p);C[1][o+i]+=x*p}};
+    put(hit(R,1,lg(420,700),.0006,.03,.05),0,.5);for(let i=0;i<34;i++){const t=Math.random()**1.8;put(hit(R,(.15+.4*Math.random())*(1-t*.8),lg(800,3200),.0005,rnd(.004,.016),.12),.02+t*.42,rnd(.2,.8))}
+    const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=.045;s.connect(g).connect(out);s.start()};
+  const puff=(fr,v,d,t=0)=>{if(!on)return;const f=c.createBiquadFilter(),g=c.createGain(),s=c.currentTime+t;f.type='bandpass';f.frequency.value=fr;f.Q.value=.8;g.gain.value=0;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+d*.3);g.gain.exponentialRampToValueAtTime(.0001,s+d);ns.connect(f).connect(g).connect(out);setTimeout(()=>{f.disconnect();g.disconnect()},(t+d)*1000+200)};
   /* 아주 먼 천둥(소나기에만 가끔) */
-  const thunder=()=>{const s=c.currentTime,f=c.createBiquadFilter(),g=c.createGain();f.type='lowpass';f.frequency.setValueAtTime(150,s);f.frequency.exponentialRampToValueAtTime(55,s+5);g.gain.setValueAtTime(0,s);for(const[t,v]of[[.7,.35],[1.5,.16],[2.2,.26],[3.6,.1],[6.5,0]])g.gain.linearRampToValueAtTime(v,s+t);ns.connect(f).connect(g).connect(out);setTimeout(()=>{f.disconnect();g.disconnect()},7200)};
+  const thunder=()=>{const s=c.currentTime,f=c.createBiquadFilter(),g=c.createGain();f.type='lowpass';f.frequency.setValueAtTime(150,s);f.frequency.exponentialRampToValueAtTime(55,s+5);g.gain.value=0;g.gain.setValueAtTime(0,s);for(const[t,v]of[[.7,.35],[1.5,.16],[2.2,.26],[3.6,.1],[6.5,0]])g.gain.linearRampToValueAtTime(v,s+t);ns.connect(f).connect(g).connect(out);setTimeout(()=>{f.disconnect();g.disconnect()},7200)};
   return{toggle(){if(!c)init();on=!on;c.resume();out.gain.setTargetAtTime(on?1.8:0,c.currentTime,.3);return on},
     follow(dt){if(!on)return;const n=c.currentTime,to=(p,v,k=.9)=>p&&p.setTargetAtTime(v,n,k);
       /* 비는 숨 쉬듯 세졌다 약해진다 */
@@ -350,9 +352,9 @@ const snd=(()=>{let c,out,bus,ns,on=false,fg=0,wk=0,gust=1,gt=1,th=25;const Y={}
       to(Y.wash?.gain,LV.wash[rain]);to(Y.washF?.frequency,CUT[rain]*(.7+.3*gust));to(Y.fine?.gain,LV.fine[rain]*(1.15-.3*Math.min(1,grow)));to(Y.fineF?.frequency,CUT[rain]*1.5);to(Y.leaf?.gain,LV.leaf[rain]*rice);to(Y.leafF?.frequency,CUT[rain]*1.6);to(Y.umb?.gain,LV.umb[rain]*me.um,.25);
       /* 그친 뒤에도 잠깐 방울이 남아 떨어진다 */to(Y.drop?.gain,rain?LV.drop[rain]:.03*wet,rain?.9:.4);
       if(rain===3){th-=dt;if(th<0){th=45+Math.random()*50;thunder()}}else th=14;
-      fg-=dt;if(fg<0){fg=(tod[2]>.5?.35:tod[1]>.5?.9:rain?2.6:6)*(.4+1.2*Math.random());frog()}
+      to(Y.flow?.gain,.0035+.006*wet);
       wk+=dt*me.go*5.4/Math.PI;if(wk>1){wk-=1;puff(wet>.4?700:1500,.004,.09)}},
-    plop(){tone(330,.06,.28,0,820);tone(520,.03,.2,.07,1100)},flap(){for(let i=0;i<5;i++)puff(520,.05,.14,i*.17)},Y}})();
+    plop(){splash()},flap(){for(let i=0;i<5;i++)puff(520,.05,.14,i*.17)},Y}})();
 /* ---------- 조작 ---------- */
 let tt;const say=s=>{const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3800)};
 const mark=(id,v)=>{for(const o of $(id).children)o.setAttribute('aria-pressed',+o.dataset.v===v)};
